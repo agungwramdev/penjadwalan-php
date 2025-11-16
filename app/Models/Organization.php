@@ -16,10 +16,12 @@ class Organization extends Model
         'email',
         'logo',
         'is_active',
+        'work_days',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'work_days' => 'array',
     ];
 
     public function departments(): HasMany

@@ -36,5 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('schedule-generators', ScheduleGeneratorController::class);
     Route::post('schedule-generators/{scheduleGenerator}/generate', [ScheduleGeneratorController::class, 'generate'])->name('schedule-generators.generate');
     Route::post('schedule-generators/{scheduleGenerator}/delete-schedules', [ScheduleGeneratorController::class, 'deleteSchedules'])->name('schedule-generators.delete-schedules');
+    Route::get('schedule-generators/{scheduleGenerator}/templates', [ScheduleGeneratorController::class, 'templatesEdit'])->name('schedule-generators.templates.edit');
+    Route::post('schedule-generators/{scheduleGenerator}/templates', [ScheduleGeneratorController::class, 'templatesSave'])->name('schedule-generators.templates.save');
     Route::get('organizations/{organization}/resources', [ScheduleGeneratorController::class, 'getResourcesByOrganization'])->name('organizations.resources');
 });

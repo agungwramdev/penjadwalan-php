@@ -138,6 +138,31 @@
         </div>
 
         <div class="card mb-4">
+            <div class="card-header bg-light">
+                <h5 class="mb-0"><i class="bi bi-gear"></i> Mode Penjadwalan</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Pilih Mode Jadwal <span class="text-danger">*</span></label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="schedule_mode" id="mode_fixed" value="fixed" {{ old('schedule_mode', 'fixed') == 'fixed' ? 'checked' : '' }} onchange="toggleModeUI()">
+                        <label class="form-check-label" for="mode_fixed">
+                            <strong>✓ Diulang Per Minggu (Template)</strong>
+                            <small class="text-muted d-block">Jadwal sama setiap minggu. Konfigurasi sekali, pakai terus sesuai periode.</small>
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="schedule_mode" id="mode_random" value="random" {{ old('schedule_mode') == 'random' ? 'checked' : '' }} onchange="toggleModeUI()">
+                        <label class="form-check-label" for="mode_random">
+                            <strong>~ Acak Setiap Hari</strong>
+                            <small class="text-muted d-block">Sistem otomatis acak jadwal setiap hari, lebih fleksibel tapi kurang terstruktur.</small>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-4">
             <div class="card-header bg-light d-flex justify-content-between align-items-center">
                 <h5 class="mb-0"><i class="bi bi-people"></i> Resource/Guru/Dosen/Karyawan (Jam/Minggu)</h5>
                 <button type="button" class="btn btn-sm btn-success" onclick="addResourceRow()">
@@ -251,6 +276,12 @@ function removeResourceRow(index) {
     }
 }
 
+function toggleModeUI() {
+    const mode = document.querySelector('input[name="schedule_mode"]:checked').value;
+    // Placeholder untuk future: hide/show template configuration UI based on mode
+    console.log('Schedule mode changed to:', mode);
+}
+
 // Initial load
 document.addEventListener('DOMContentLoaded', function() {
     const orgId = document.getElementById('organization_id').value;
@@ -270,6 +301,9 @@ document.addEventListener('DOMContentLoaded', function() {
         document.getElementById('resources-container').innerHTML = '';
         loadResources();
     });
+
+    // Initialize mode UI
+    toggleModeUI();
 });
 </script>
 

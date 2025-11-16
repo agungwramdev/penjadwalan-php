@@ -17,6 +17,7 @@ class ScheduleGenerator extends Model
         'break_start_time',
         'break_end_time',
         'assigned_resources',
+        'schedule_mode',
         'is_active'
     ];
 
@@ -33,5 +34,13 @@ class ScheduleGenerator extends Model
     public function organization()
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * Relationship: Template slots untuk jadwal tetap
+     */
+    public function templates()
+    {
+        return $this->hasMany(ScheduleTemplate::class);
     }
 }

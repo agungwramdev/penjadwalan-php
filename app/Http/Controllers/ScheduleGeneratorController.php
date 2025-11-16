@@ -51,6 +51,7 @@ class ScheduleGeneratorController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'break_start_time' => 'nullable|date_format:H:i',
             'break_end_time' => 'nullable|date_format:H:i',
+            'schedule_mode' => 'required|in:fixed,random',
             'resource_ids' => 'required|array|min:1',
             'resource_ids.*' => 'required|exists:resources,id',
             'hours_per_week' => 'required|array|min:1',
@@ -85,6 +86,7 @@ class ScheduleGeneratorController extends Controller
             'end_time' => $validated['end_time'],
             'break_start_time' => $validated['break_start_time'] ?? '12:00',
             'break_end_time' => $validated['break_end_time'] ?? '13:00',
+            'schedule_mode' => $validated['schedule_mode'],
             'assigned_resources' => $assignedResources,
             'is_active' => true
         ]);
@@ -126,6 +128,7 @@ class ScheduleGeneratorController extends Controller
             'end_time' => 'required|date_format:H:i|after:start_time',
             'break_start_time' => 'nullable|date_format:H:i',
             'break_end_time' => 'nullable|date_format:H:i',
+            'schedule_mode' => 'required|in:fixed,random',
             'resource_ids' => 'required|array|min:1',
             'resource_ids.*' => 'required|exists:resources,id',
             'hours_per_week' => 'required|array|min:1',
@@ -160,6 +163,7 @@ class ScheduleGeneratorController extends Controller
             'end_time' => $validated['end_time'],
             'break_start_time' => $validated['break_start_time'] ?? '12:00',
             'break_end_time' => $validated['break_end_time'] ?? '13:00',
+            'schedule_mode' => $validated['schedule_mode'],
             'assigned_resources' => $assignedResources
         ]);
 
@@ -180,6 +184,18 @@ class ScheduleGeneratorController extends Controller
      */
     public function generate(Request $request, ScheduleGenerator $scheduleGenerator)
     {
+        // Validasi: untuk mode fixed, harus ada template yang dikonfigurasi
+        if ($scheduleGenerator->schedule_mode === 'fixed') {
+            $templateCount = $scheduleGenerator->templates()
+                ->where('week_number', 1)
+                ->count();
+
+            if ($templateCount === 0) {
+                return redirect()->route('schedule-generators.show', $scheduleGenerator)
+                    ->with('error', 'Template jadwal belum dikonfigurasi. Silakan konfigurasi template terlebih dahulu sebelum generate jadwal.');
+            }
+        }
+
         $result = $this->generatorService->generateSchedules($scheduleGenerator);
 
         if ($result['success']) {
@@ -217,5 +233,59 @@ class ScheduleGeneratorController extends Controller
         })->get(['id', 'name', 'type', 'code']);
 
         return response()->json($resources);
+    }
+
+    /**
+     * Show form for editing template slots
+     */
+    public function templatesEdit(ScheduleGenerator $scheduleGenerator)
+    {
+        $scheduleGenerator->load(['organization', 'templates']);
+
+        // Get resources for this organization
+        $resources = Resource::whereHas('department', function ($query) use ($scheduleGenerator) {
+            $query->where('organization_id', $scheduleGenerator->organization_id);
+        })->get();
+
+        // Get existing templates grouped by day
+        $dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $existingTemplates = $scheduleGenerator->templates()
+            ->where('week_number', 1)
+            ->get()
+            ->groupBy('day_of_week');
+
+        return view('schedule-generators.templates', compact('scheduleGenerator', 'resources', 'dayNames', 'existingTemplates'));
+    }
+
+    /**
+     * Save template slots
+     */
+    public function templatesSave(Request $request, ScheduleGenerator $scheduleGenerator)
+    {
+        // Validate incoming template data
+        $validated = $request->validate([
+            'templates' => 'required|array',
+            'templates.*.day_of_week' => 'required|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
+            'templates.*.resource_id' => 'required|exists:resources,id',
+            'templates.*.start_time' => 'required|date_format:H:i',
+            'templates.*.end_time' => 'required|date_format:H:i'
+        ]);
+
+        // Delete existing templates for week 1
+        $scheduleGenerator->templates()->where('week_number', 1)->delete();
+
+        // Create new templates
+        foreach ($validated['templates'] as $template) {
+            $scheduleGenerator->templates()->create([
+                'day_of_week' => $template['day_of_week'],
+                'week_number' => 1,
+                'resource_id' => $template['resource_id'],
+                'start_time' => $template['start_time'],
+                'end_time' => $template['end_time']
+            ]);
+        }
+
+        return redirect()->route('schedule-generators.show', $scheduleGenerator)
+            ->with('success', 'Template jadwal berhasil disimpan');
     }
 }

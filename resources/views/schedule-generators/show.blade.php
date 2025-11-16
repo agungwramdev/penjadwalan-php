@@ -12,6 +12,11 @@
             @endif
         </div>
         <div class="col-md-4 text-end">
+            @if($scheduleGenerator->schedule_mode == 'fixed')
+                <a href="{{ route('schedule-generators.templates.edit', $scheduleGenerator) }}" class="btn btn-info">
+                    <i class="bi bi-calendar-week"></i> Konfigurasi Template
+                </a>
+            @endif
             <form action="{{ route('schedule-generators.generate', $scheduleGenerator) }}" method="POST" style="display: inline;">
                 @csrf
                 <button type="submit" class="btn btn-success" onclick="return confirm('Generate jadwal sekarang?')">
