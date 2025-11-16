@@ -151,6 +151,16 @@ class ScheduleGeneratorService
         $dayEndMinute = (int)$endTime->format('H') * 60 + (int)$endTime->format('i');
         $numWorkDays = count($shuffledDays);
 
+        // Parse break times
+        $breakStartMinute = null;
+        $breakEndMinute = null;
+        if ($generator->break_start_time && $generator->break_end_time) {
+            $breakStartTime = Carbon::createFromFormat('H:i', $generator->break_start_time);
+            $breakEndTime = Carbon::createFromFormat('H:i', $generator->break_end_time);
+            $breakStartMinute = (int)$breakStartTime->format('H') * 60 + (int)$breakStartTime->format('i');
+            $breakEndMinute = (int)$breakEndTime->format('H') * 60 + (int)$breakEndTime->format('i');
+        }
+
         foreach ($shuffledDays as $index => $date) {
             if ($remainingHours <= 0.25) { // Toleransi pembulatan
                 break;
@@ -171,13 +181,39 @@ class ScheduleGeneratorService
 
             $minutesToday = (int)round($hoursToday * 60);
 
-            // Random start time dalam jam kerja
+            // Random start time dalam jam kerja, hindari break time
             $maxStartMinute = $dayEndMinute - $minutesToday;
             if ($maxStartMinute < $dayStartMinute) {
                 $maxStartMinute = $dayStartMinute;
             }
 
-            $randomStartMinute = rand($dayStartMinute, $maxStartMinute);
+            // Jika ada break time, hindari scheduling di break time
+            $validStartTimes = [];
+            for ($minute = $dayStartMinute; $minute <= $maxStartMinute; $minute++) {
+                $potentialEndMinute = $minute + $minutesToday;
+
+                // Cek apakah overlaps dengan break time
+                $overlapsBreak = false;
+                if ($breakStartMinute !== null && $breakEndMinute !== null) {
+                    // Jadwal berada sepenuhnya sebelum break
+                    $beforeBreak = $potentialEndMinute <= $breakStartMinute;
+                    // Jadwal berada sepenuhnya sesudah break
+                    $afterBreak = $minute >= $breakEndMinute;
+                    $overlapsBreak = !($beforeBreak || $afterBreak);
+                }
+
+                if (!$overlapsBreak) {
+                    $validStartTimes[] = $minute;
+                }
+            }
+
+            // Pilih random start time dari valid times
+            if (empty($validStartTimes)) {
+                // Jika tidak ada valid time, skip hari ini
+                continue;
+            }
+
+            $randomStartMinute = $validStartTimes[array_rand($validStartTimes)];
             $randomEndMinute = $randomStartMinute + $minutesToday;
 
             // Pastikan tidak melewati jam kerja

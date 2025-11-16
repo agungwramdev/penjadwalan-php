@@ -14,6 +14,8 @@ class ScheduleGenerator extends Model
         'end_date',
         'start_time',
         'end_time',
+        'break_start_time',
+        'break_end_time',
         'assigned_resources',
         'is_active'
     ];

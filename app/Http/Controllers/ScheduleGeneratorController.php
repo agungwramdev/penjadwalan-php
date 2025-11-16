@@ -49,6 +49,8 @@ class ScheduleGeneratorController extends Controller
             'end_date' => 'required|date|after:start_date',
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
+            'break_start_time' => 'nullable|date_format:H:i',
+            'break_end_time' => 'nullable|date_format:H:i',
             'resource_ids' => 'required|array|min:1',
             'resource_ids.*' => 'required|exists:resources,id',
             'hours_per_week' => 'required|array|min:1',
@@ -81,6 +83,8 @@ class ScheduleGeneratorController extends Controller
             'end_date' => $validated['end_date'],
             'start_time' => $validated['start_time'],
             'end_time' => $validated['end_time'],
+            'break_start_time' => $validated['break_start_time'] ?? '12:00',
+            'break_end_time' => $validated['break_end_time'] ?? '13:00',
             'assigned_resources' => $assignedResources,
             'is_active' => true
         ]);
@@ -120,6 +124,8 @@ class ScheduleGeneratorController extends Controller
             'end_date' => 'required|date|after:start_date',
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
+            'break_start_time' => 'nullable|date_format:H:i',
+            'break_end_time' => 'nullable|date_format:H:i',
             'resource_ids' => 'required|array|min:1',
             'resource_ids.*' => 'required|exists:resources,id',
             'hours_per_week' => 'required|array|min:1',
@@ -152,6 +158,8 @@ class ScheduleGeneratorController extends Controller
             'end_date' => $validated['end_date'],
             'start_time' => $validated['start_time'],
             'end_time' => $validated['end_time'],
+            'break_start_time' => $validated['break_start_time'] ?? '12:00',
+            'break_end_time' => $validated['break_end_time'] ?? '13:00',
             'assigned_resources' => $assignedResources
         ]);
 

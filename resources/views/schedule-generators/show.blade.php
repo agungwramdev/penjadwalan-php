@@ -77,6 +77,15 @@
                         </p>
                     </div>
                     <div class="mb-3">
+                        <label class="text-muted">Jam Istirahat</label>
+                        <p>
+                            <strong>
+                                {{ date('H:i', strtotime($scheduleGenerator->break_start_time ?? '12:00')) }} -
+                                {{ date('H:i', strtotime($scheduleGenerator->break_end_time ?? '13:00')) }}
+                            </strong>
+                        </p>
+                    </div>
+                    <div class="mb-3">
                         <label class="text-muted">Status</label>
                         <p>
                             @if($scheduleGenerator->is_active)

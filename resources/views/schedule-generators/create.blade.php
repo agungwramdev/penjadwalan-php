@@ -111,6 +111,29 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="break_start_time" class="form-label">Jam Mulai Istirahat</label>
+                            <input type="time" class="form-control @error('break_start_time') is-invalid @enderror" id="break_start_time" name="break_start_time" value="{{ old('break_start_time', '12:00') }}">
+                            @error('break_start_time')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <small class="text-muted">Default: 12:00</small>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="break_end_time" class="form-label">Jam Akhir Istirahat</label>
+                            <input type="time" class="form-control @error('break_end_time') is-invalid @enderror" id="break_end_time" name="break_end_time" value="{{ old('break_end_time', '13:00') }}">
+                            @error('break_end_time')
+                                <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                            <small class="text-muted">Default: 13:00</small>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
