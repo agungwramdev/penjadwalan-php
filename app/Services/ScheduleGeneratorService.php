@@ -13,7 +13,7 @@ class ScheduleGeneratorService
 {
     /**
      * Generate jadwal otomatis memastikan coverage dari jam awal sampai akhir
-     * Setiap hari kerja, guru harus punya jadwal dari jam awal sampai jam akhir kerja
+     * Setiap hari kerja, guru mendapat 1 jadwal besar (tidak ada bentrok)
      *
      * @param ScheduleGenerator $generator
      * @return array ['success' => bool, 'message' => string, 'schedules_created' => int]
@@ -132,8 +132,8 @@ class ScheduleGeneratorService
     }
 
     /**
-     * Schedule resource untuk 1 hari kerja dengan jam yang pasti
-     * Pastikan jadwal dimulai dari jam awal kerja sampai jam akhir kerja
+     * Schedule resource untuk 1 hari kerja
+     * Buat 1 jadwal besar saja per hari, hindari bentrok
      */
     private function scheduleResourceForDay(
         Resource $resource,
@@ -147,7 +147,7 @@ class ScheduleGeneratorService
         array &$errors,
         int &$schedulesCreated
     ): void {
-        if ($hoursPerDay <= 0.25) { // Toleransi pembulatan
+        if ($hoursPerDay < 0.5) { // Minimal 30 menit
             return;
         }
 
@@ -166,23 +166,24 @@ class ScheduleGeneratorService
 
         $minutesToday = (int)round($hoursPerDay * 60);
 
-        // Strategy: Distribusikan jam ke dalam beberapa slot dalam sehari
-        // Slot 1: Pagi (awal kerja sampai break)
-        // Slot 2: Siang (sesudah break sampai akhir kerja)
-
+        // Tentukan slot yang tersedia (pagi dan siang)
         $slots = [];
 
         // Slot pagi: dari jam awal sampai jam istirahat mulai
         if ($breakStartMinute !== null) {
             $paginMinutes = $breakStartMinute - $dayStartMinute;
-            $slots[] = [
-                'start' => $dayStartMinute,
-                'end' => $breakStartMinute,
-                'available' => $paginMinutes
-            ];
+            if ($paginMinutes > 5) {
+                $slots[] = [
+                    'name' => 'pagi',
+                    'start' => $dayStartMinute,
+                    'end' => $breakStartMinute,
+                    'available' => $paginMinutes
+                ];
+            }
         } else {
             // Tidak ada break, gunakan seluruh waktu kerja
             $slots[] = [
+                'name' => 'full',
                 'start' => $dayStartMinute,
                 'end' => $dayEndMinute,
                 'available' => $dayEndMinute - $dayStartMinute
@@ -192,139 +193,146 @@ class ScheduleGeneratorService
         // Slot siang: dari jam istirahat selesai sampai jam akhir kerja
         if ($breakEndMinute !== null && $breakEndMinute < $dayEndMinute) {
             $siangMinutes = $dayEndMinute - $breakEndMinute;
-            $slots[] = [
-                'start' => $breakEndMinute,
-                'end' => $dayEndMinute,
-                'available' => $siangMinutes
-            ];
-        }
-
-        $remainingMinutes = $minutesToday;
-        $schedulesForDay = [];
-
-        // Distribusi jam ke slots yang tersedia
-        foreach ($slots as $slot) {
-            if ($remainingMinutes <= 0) {
-                break;
-            }
-
-            $slotAvailable = $slot['available'];
-            if ($slotAvailable <= 0) {
-                continue;
-            }
-
-            // Ambil jam dari slot ini
-            $minutesForThisSlot = min($remainingMinutes, $slotAvailable - 5); // Reserve 5 menit untuk safety
-            if ($minutesForThisSlot < 5) {
-                continue;
-            }
-
-            // Random start time dalam slot ini
-            $maxStartInSlot = $slot['start'] + ($slotAvailable - $minutesForThisSlot);
-            $randomStartMinute = rand($slot['start'], min($maxStartInSlot, $slot['end'] - 5));
-            $randomEndMinute = $randomStartMinute + $minutesForThisSlot;
-
-            // Pastikan tidak melampaui batas slot
-            if ($randomEndMinute > $slot['end']) {
-                $randomEndMinute = $slot['end'];
-                $minutesForThisSlot = $randomEndMinute - $randomStartMinute;
-            }
-
-            if ($minutesForThisSlot < 5) {
-                continue;
-            }
-
-            $hoursForThisSlot = $minutesForThisSlot / 60;
-
-            // Convert ke time string
-            $scheduleStartTime = $this->minutesToTimeString($randomStartMinute);
-            $scheduleEndTime = $this->minutesToTimeString($randomEndMinute);
-
-            $schedulesForDay[] = [
-                'start_minute' => $randomStartMinute,
-                'end_minute' => $randomEndMinute,
-                'start_time' => $scheduleStartTime,
-                'end_time' => $scheduleEndTime,
-                'hours' => round($hoursForThisSlot, 2)
-            ];
-
-            $remainingMinutes -= $minutesForThisSlot;
-        }
-
-        // Jika masih ada sisa jam (misalnya kurang dari 5 menit), tambahkan ke slot terakhir
-        if ($remainingMinutes > 0 && count($schedulesForDay) > 0) {
-            $lastSchedule = &$schedulesForDay[count($schedulesForDay) - 1];
-            $lastSchedule['end_minute'] += $remainingMinutes;
-            $lastSchedule['end_time'] = $this->minutesToTimeString($lastSchedule['end_minute']);
-            $lastSchedule['hours'] = round(($lastSchedule['end_minute'] - $lastSchedule['start_minute']) / 60, 2);
-        }
-
-        // Jika tidak ada jadwal sama sekali, buat minimal satu slot
-        if (empty($schedulesForDay)) {
-            // Cari slot terbesar
-            $biggestSlot = null;
-            $biggestSize = 0;
-            foreach ($slots as $slot) {
-                if ($slot['available'] > $biggestSize) {
-                    $biggestSize = $slot['available'];
-                    $biggestSlot = $slot;
-                }
-            }
-
-            if ($biggestSlot && $biggestSize > 5) {
-                $minutesForSlot = min($minutesToday, $biggestSize - 5);
-                $randomStartMinute = rand($biggestSlot['start'], $biggestSlot['start'] + ($biggestSize - $minutesForSlot));
-                $randomEndMinute = min($randomStartMinute + $minutesForSlot, $biggestSlot['end']);
-
-                $schedulesForDay[] = [
-                    'start_time' => $this->minutesToTimeString($randomStartMinute),
-                    'end_time' => $this->minutesToTimeString($randomEndMinute),
-                    'hours' => round(($randomEndMinute - $randomStartMinute) / 60, 2)
+            if ($siangMinutes > 5) {
+                $slots[] = [
+                    'name' => 'siang',
+                    'start' => $breakEndMinute,
+                    'end' => $dayEndMinute,
+                    'available' => $siangMinutes
                 ];
             }
         }
 
-        // Buat jadwal di database
-        foreach ($schedulesForDay as $schedule) {
-            // Cek conflict
-            $conflict = Schedule::where('resource_id', $resource->id)
-                ->whereDate('start_time', $date->toDateString())
-                ->where(function ($query) use ($date, $schedule) {
-                    $startDateTime = $date->copy()->setTimeFromTimeString($schedule['start_time']);
-                    $endDateTime = $date->copy()->setTimeFromTimeString($schedule['end_time']);
+        if (empty($slots)) {
+            return;
+        }
 
-                    $query->whereBetween('start_time', [$startDateTime, $endDateTime])
-                        ->orWhereBetween('end_time', [$startDateTime, $endDateTime]);
-                })
-                ->exists();
+        // Coba masukkan jam ke dalam slot pagi (prefer pagi)
+        $schedule = $this->tryFitScheduleIntoSlot(
+            $slots[0], // Gunakan slot pertama (biasanya pagi atau full)
+            $minutesToday,
+            $date,
+            $resource,
+            $organization,
+            $generator,
+            $errors
+        );
 
-            if ($conflict) {
-                $errors[] = "Resource {$resource->name} conflict pada {$date->format('Y-m-d')} {$schedule['start_time']}";
-                continue;
-            }
+        if ($schedule) {
+            $schedulesCreated++;
+            return;
+        }
 
-            // Buat jadwal
-            try {
-                $startDateTime = $date->copy()->setTimeFromTimeString($schedule['start_time']);
-                $endDateTime = $date->copy()->setTimeFromTimeString($schedule['end_time']);
+        // Jika tidak fit di pagi, coba siang
+        if (count($slots) > 1) {
+            $schedule = $this->tryFitScheduleIntoSlot(
+                $slots[1], // Slot kedua (siang)
+                $minutesToday,
+                $date,
+                $resource,
+                $organization,
+                $generator,
+                $errors
+            );
 
-                Schedule::create([
-                    'organization_id' => $organization->id,
-                    'department_id' => $resource->department_id,
-                    'resource_id' => $resource->id,
-                    'title' => "{$generator->name} - {$resource->name}",
-                    'description' => "Auto-generated dari {$generator->name}",
-                    'start_time' => $startDateTime,
-                    'end_time' => $endDateTime,
-                    'day_of_week' => $date->format('l'),
-                    'duration_hours' => $schedule['hours'],
-                    'status' => 'scheduled'
-                ]);
-
+            if ($schedule) {
                 $schedulesCreated++;
-            } catch (\Exception $e) {
-                $errors[] = "Error membuat jadwal untuk {$resource->name} pada {$date->format('Y-m-d')}: {$e->getMessage()}";
+                return;
             }
+        }
+
+        // Jika tetap tidak fit, coba split ke dua hari (tapi sesuaikan)
+        // Untuk sekarang, skip jika tidak bisa fit
+    }
+
+    /**
+     * Coba fit jadwal ke dalam slot tertentu
+     */
+    private function tryFitScheduleIntoSlot(
+        array $slot,
+        int $minutesNeeded,
+        Carbon $date,
+        Resource $resource,
+        Organization $organization,
+        ScheduleGenerator $generator,
+        array &$errors
+    ): bool {
+        $slotAvailable = $slot['available'];
+
+        // Jika jam yang dibutuhkan lebih besar dari slot, kurangi
+        $minutesForSlot = min($minutesNeeded, $slotAvailable - 5);
+
+        if ($minutesForSlot < 30) { // Minimal 30 menit
+            return false;
+        }
+
+        // Cari random start time dalam slot
+        $maxStartMinute = $slot['end'] - $minutesForSlot;
+        if ($maxStartMinute < $slot['start']) {
+            $maxStartMinute = $slot['start'];
+        }
+
+        // Pastikan range valid
+        if ($maxStartMinute < $slot['start']) {
+            return false;
+        }
+
+        $randomStartMinute = rand($slot['start'], $maxStartMinute);
+        $randomEndMinute = min($randomStartMinute + $minutesForSlot, $slot['end']);
+
+        // Adjust minutes if needed
+        $actualMinutes = $randomEndMinute - $randomStartMinute;
+        if ($actualMinutes < 30) {
+            return false;
+        }
+
+        $scheduleStartTime = $this->minutesToTimeString($randomStartMinute);
+        $scheduleEndTime = $this->minutesToTimeString($randomEndMinute);
+        $hoursForSchedule = round($actualMinutes / 60, 2);
+
+        // Cek conflict dengan jadwal yang sudah ada
+        $conflict = Schedule::where('resource_id', $resource->id)
+            ->whereDate('start_time', $date->toDateString())
+            ->where(function ($query) use ($date, $scheduleStartTime, $scheduleEndTime) {
+                $startDateTime = $date->copy()->setTimeFromTimeString($scheduleStartTime);
+                $endDateTime = $date->copy()->setTimeFromTimeString($scheduleEndTime);
+
+                $query->whereBetween('start_time', [$startDateTime, $endDateTime])
+                    ->orWhereBetween('end_time', [$startDateTime, $endDateTime])
+                    ->orWhere(function ($q) use ($startDateTime, $endDateTime) {
+                        $q->where('start_time', '<=', $startDateTime)
+                            ->where('end_time', '>=', $endDateTime);
+                    });
+            })
+            ->exists();
+
+        if ($conflict) {
+            $errors[] = "Resource {$resource->name} bentrok pada {$date->format('Y-m-d')} {$scheduleStartTime}";
+            return false;
+        }
+
+        // Buat jadwal
+        try {
+            $startDateTime = $date->copy()->setTimeFromTimeString($scheduleStartTime);
+            $endDateTime = $date->copy()->setTimeFromTimeString($scheduleEndTime);
+
+            Schedule::create([
+                'organization_id' => $organization->id,
+                'department_id' => $resource->department_id,
+                'resource_id' => $resource->id,
+                'title' => "{$generator->name} - {$resource->name}",
+                'description' => "Auto-generated dari {$generator->name}",
+                'start_time' => $startDateTime,
+                'end_time' => $endDateTime,
+                'day_of_week' => $date->format('l'),
+                'duration_hours' => $hoursForSchedule,
+                'status' => 'scheduled'
+            ]);
+
+            return true;
+        } catch (\Exception $e) {
+            $errors[] = "Error membuat jadwal untuk {$resource->name} pada {$date->format('Y-m-d')}: {$e->getMessage()}";
+            return false;
         }
     }
 
