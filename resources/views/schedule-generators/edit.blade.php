@@ -75,7 +75,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="start_date" class="form-label">Tanggal Mulai <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control @error('start_date') is-invalid @enderror" id="start_date" name="start_date" value="{{ $scheduleGenerator->start_date }}" required>
+                            <input type="date" class="form-control @error('start_date') is-invalid @enderror" id="start_date" name="start_date" value="{{ $scheduleGenerator->start_date->format('Y-m-d') }}" required>
                             @error('start_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
@@ -84,7 +84,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label for="end_date" class="form-label">Tanggal Akhir <span class="text-danger">*</span></label>
-                            <input type="date" class="form-control @error('end_date') is-invalid @enderror" id="end_date" name="end_date" value="{{ $scheduleGenerator->end_date }}" required>
+                            <input type="date" class="form-control @error('end_date') is-invalid @enderror" id="end_date" name="end_date" value="{{ $scheduleGenerator->end_date->format('Y-m-d') }}" required>
                             @error('end_date')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
